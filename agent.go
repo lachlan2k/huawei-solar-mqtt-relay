@@ -35,7 +35,13 @@ func runAgent(cfg *LoadedConfig) {
 			inverter = nil
 		}
 
-		var err error
+		// Say hello before dialling: the inverter only accepts Modbus/TCP from
+		// an address that has announced itself, so until then the dial just
+		// times out.
+		err := solar.BroadcastHello(cfg.broadcastDstIP, cfg.broadcastSelfIP)
+		if err != nil {
+			slog.Warn("problem when trying to broadcast hello message, proceeding anyway (normal when across VLANs/subnets)", "err", err)
+		}
 
 		dialCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
@@ -44,11 +50,6 @@ func runAgent(cfg *LoadedConfig) {
 		if err != nil {
 			slog.Error("failed to connect to inverter", "err", err)
 			return err
-		}
-
-		err = inverter.BroadcastHello(cfg.broadcastDstIP, cfg.broadcastSelfIP)
-		if err != nil {
-			slog.Warn("problem when trying to broadcast hello message, proceeding anyway (normal when across VLANs/subnets)", "err", err)
 		}
 
 		go inverter.Run(ctx)
